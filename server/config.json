@@ -1,0 +1,6 @@
+{
+  "_说明": "用哪个模型、单价（美元/百万 token）只写这里。key 在 .env 的 DEEPSEEK_API_KEY。",
+  "model": "deepseek-flash",
+  "baseUrl": "https://api.deepseek.com/v1",
+  "price": { "in": 0.3, "cached": 0.006, "out": 1.2 }
+}

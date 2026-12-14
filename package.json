@@ -1,0 +1,28 @@
+{
+  "name": "desk-island",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.server.json",
+    "shots": "node scripts/shots.mjs",
+    "desk": "vite build && electron .",
+    "desk:dev": "electron . --dev",
+    "pack:mac": "npm run build && bash scripts/pack-mac.sh",
+    "record": "node scripts/record.mjs",
+    "ai": "tsx --env-file=.env server/main.ts"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "electron": "^45.7.0",
+    "playwright": "1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "main": "electron/main.cjs"
+}

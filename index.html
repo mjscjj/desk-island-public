@@ -1,0 +1,202 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>桌面小岛</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+body.preview{background:#e9e4da}
+#island{position:absolute;left:0;top:0;width:100%;height:100%}
+/* 桌面上：岛 560×420 贴右下角；界面层往上多留 200 像素给泡（桌面壳的窗口也是这么高，空的地方鼠标穿过去） */
+body.desk #island,body.desk #hud{left:auto;top:auto;right:36px;bottom:60px;width:560px;height:420px}
+body.desk #hud{height:620px}
+body.app #island{position:fixed;top:auto;bottom:0;height:min(75vw,100vh)}
+#hud{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;font:13px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#3a3040}
+#hud>*{pointer-events:auto}
+#hud svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:where(#hud) button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+/* 泡：从被点的东西身上冒出来，尖角（--tail）指着它 */
+.pop{position:absolute;z-index:2;width:236px;padding:10px 12px;background:#fffaf0f7;border-radius:16px;box-shadow:0 6px 24px #3a304033;animation:pop .22s ease-out;transform-origin:var(--tail) 100%}
+.pop[data-side=below]{transform-origin:var(--tail) 0}.pop[data-side=right]{transform-origin:0 var(--tail)}.pop[data-side=left]{transform-origin:100% var(--tail)}
+.pop[hidden]{display:none}
+.pop::after{content:"";position:absolute;left:var(--tail);bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffaf0f7}
+.pop[data-side=below]::after{bottom:auto;top:-7px;border:7px solid transparent;border-top:0;border-bottom-color:#fffaf0f7}
+.pop[data-side=right]::after{left:-7px;bottom:auto;top:var(--tail);margin:-7px 0 0;border:7px solid transparent;border-left:0;border-right-color:#fffaf0f7}
+.pop[data-side=left]::after{left:auto;right:-7px;bottom:auto;top:var(--tail);margin:-7px 0 0;border:7px solid transparent;border-right:0;border-left-color:#fffaf0f7}
+@keyframes pop{from{opacity:0;transform:scale(.85)}}
+.pop.line{width:max-content;max-width:210px;padding:7px 12px;cursor:pointer}
+.pop.move{width:auto}
+.said-row{display:flex;gap:6px;align-items:flex-start;font-size:14px;line-height:1.5;min-height:21px}
+.said-row .mood{color:#e5554b;margin-top:2px}.said-row .mood.thinking{color:#9a90a0;animation:blink 1.2s infinite}
+.words{display:grid;min-width:0;overflow-wrap:anywhere}
+.words::before,.said{grid-area:1/1;align-self:start}
+.words::before{content:attr(data-text);visibility:hidden}
+.said-wait{color:#9a90a0}
+@keyframes blink{50%{opacity:.35}}
+.ic{display:flex;flex:none}
+.pop .me{margin:0 0 6px;padding-left:10px;border-left:2px solid #e9d8c4;color:#8a7f88;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{position:relative;display:flex;align-items:center;gap:6px;margin:8px 0 2px;padding-bottom:5px;color:#6a6070;font-size:12px}
+.prog span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog::before,.prog i{content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:2px}
+.prog::before{right:0;background:#3a304012}.prog i{background:#e5554b;transition:width .4s}
+.pop form{display:flex;gap:4px;margin-top:8px}
+.pop input{flex:1;min-width:0;border:0;border-radius:999px;padding:7px 12px;background:#fff;box-shadow:inset 0 0 0 1px #3a304022;font:inherit;color:inherit;outline:none}
+.touch .pop input{font-size:16px}
+.pop input:focus{box-shadow:inset 0 0 0 1.5px #e5554b88}
+.pop form button{display:flex;padding:6px;border-radius:999px;color:#8a7f88}.pop form button:hover{color:#3a3040;background:#3a304010}
+.acts button{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;color:#6a6070;font-size:12px}
+.acts button:hover{background:#3a304010;color:#3a3040}
+.acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.acts button{box-shadow:inset 0 0 0 1px #3a304026}
+.acts button.main{background:#3a3040;color:#fff;box-shadow:none}.acts button.main:hover{background:#4a4050;color:#fff}
+.pop .title{display:block;font-size:14px}
+.pop .meta{display:block;color:#8a7f88;font-size:12px}
+.pop .hint{color:#6a6070;margin-bottom:-2px}
+.pop .head{display:flex;align-items:center;gap:4px;margin:-2px 0 6px -6px}
+.pop .head button{display:flex;padding:3px;border-radius:999px;color:#8a7f88}.pop .head button:hover{background:#3a304010;color:#3a3040}
+.pop nav{display:flex;gap:2px;margin-bottom:6px}
+.pop nav button{padding:2px 10px;border-radius:999px;color:#8a7f88;font-size:12px}.pop nav button:hover{color:#3a3040}
+.pop nav button.on{background:#3a3040;color:#fff;font-weight:600}
+.pop .list{display:flex;flex-direction:column;gap:6px;margin:0 -4px;padding:0 4px}
+.list .entry{padding:7px 10px;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #3a30401a}.list .entry p{margin:2px 0 0}
+.list small,.field small{color:#8a7f88;font-size:12px}
+.pop .empty{color:#8a7f88;margin:6px 0 0;font-size:12px}
+.list .me,.list .him{max-width:85%;padding:5px 10px;border-radius:12px;word-break:break-word;border:0;color:inherit;font-size:13px;margin:0;white-space:normal}
+.list .him{align-self:flex-start;background:#fff;box-shadow:inset 0 0 0 1px #3a30401a}.list .me{align-self:flex-end;background:#e9d8c4}
+.list .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #3a304010}.list .row>div{display:flex;flex-direction:column;min-width:0}
+.list .row button{flex:none;padding:3px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px #3a304030;font-size:12px}
+.note{margin:0 0 8px;padding:10px 12px;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #3a30401a}
+.note small{color:#8a7f88;font-size:12px}.note p{margin:2px 0 8px;font-size:14px}
+.note button{display:block;margin-left:auto;padding:4px 14px;background:#3a3040;color:#fff;border-radius:999px}
+.field{display:flex;align-items:center;gap:10px;margin-top:8px}.field>span{flex:none;width:32px;color:#6a6070;font-size:12px}
+.field input{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chips button{padding:3px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px #3a304026;font-size:12px}.chips button.on{background:#3a3040;color:#fff;box-shadow:none}
+/* 岛的右键菜单，收起后只留一个可以展开的缩影 */
+#island,.mini,.goal,.island-menu{touch-action:none;user-select:none;-webkit-touch-callout:none}
+.island-menu{position:absolute;z-index:5;box-sizing:border-box;min-width:164px;max-height:calc(100% - 12px);overflow:auto;padding:6px;border-radius:14px;background:#fffaf0;box-shadow:0 7px 24px #3a304033,inset 0 0 0 1px #7c564419}
+.island-menu button,.switch,.island-actions button,.panel-head button{display:flex;align-items:center;gap:8px}
+.island-menu button{width:100%;padding:5px 12px;border-radius:9px;gap:12px;font-size:14px}
+.island-menu .ic,.switch .ic{color:#80685c}
+.island-menu button:is(:hover,:focus-visible),.panel-head button:hover,.island-actions button:hover{background:#f4e6d3;outline:none}
+.island-menu hr{border:0;border-top:1px solid #73573f20;margin:3px 7px}
+.touch .island-menu button{min-height:44px}
+#hud:has(.island-menu:not([hidden])) .pop{visibility:hidden}
+body.folded #island,body.folded #hud>:is(.goal,.ring,.pop){visibility:hidden}
+.mini{position:absolute;bottom:18px;right:18px;border-radius:50%;background:linear-gradient(#fffcf6,#ffedcf);width:64px;height:64px;box-shadow:0 4px 16px #3a30402e,inset 0 0 0 2px #fffcf6;transition:transform .15s}
+.mini:hover{transform:translateY(-2px)}
+.mini canvas{position:absolute;inset:2px;width:60px;height:60px;border-radius:50%}
+.mini .ic{position:absolute;bottom:-1px;right:-1px;padding:4px;border-radius:50%;background:#473b47;color:#fff}
+#hud .mini svg{width:13px;height:13px;stroke-width:2.3}
+/* 心愿板和设置共用标题栏、标签页，切换时位置不变 */
+.pop.board,.pop.settings{width:min(256px,calc(100vw - 40px));padding:7px 10px 9px;background:#fffaf0}
+.panel-head{display:flex;align-items:center;gap:5px;margin-bottom:5px;min-height:28px}
+.panel-head>.ic{color:#ab7655;margin-left:3px}
+.panel-head .title{flex:1;font-size:15px}
+.panel-head button{color:#796969;padding:6px;border-radius:9px}
+.panel-head .board-settings{gap:4px;background:#f5ebdc;padding:5px 9px;color:#69534a;font-size:12px}
+.pop:is(.board,.settings) nav{background:#f3eadc;padding:3px;border-radius:10px;margin-bottom:6px}
+.pop:is(.board,.settings) nav button{flex:1;white-space:nowrap;padding:4px 0;border-radius:8px;font-size:13px;color:#816e62;position:relative}
+.pop:is(.board,.settings) nav button.on{background:#fffefa;box-shadow:0 1px 4px #83684321;color:#413442;font-weight:600}
+.prefs,.pop.board .list{max-height:min(168px,calc(100vh - 116px));overflow:auto;overflow-wrap:anywhere}
+.touch .prefs,.touch .pop.board .list{max-height:min(202px,calc(100vh - 128px))}
+.pop.board .list>*{flex:none}
+.pop.board .list .empty{margin:9px auto;text-align:center;padding:0 10px}
+@media(max-height:440px) and (orientation:landscape){
+  .pop.board,.pop.settings{width:232px}
+  .prefs .chips button{font-size:12px}
+}
+/* Mac 桌面偏好只缩放场景，面板保持正常字号。 */
+.prefs:has(.desktop-choice){max-height:min(194px,calc(100vh - 110px))}
+.desktop-choice{display:flex;align-items:center;gap:12px;margin:0 2px 4px 4px}
+.desktop-choice>div{display:flex;flex:1;gap:2px;padding:2px;border-radius:9px;background:#f3eadc}
+.desktop-choice button{flex:1;padding:3px 0;border-radius:7px;color:#796960}
+.desktop-choice button[aria-pressed=true]{background:#46394a;color:white;font-weight:600}
+.desktop-choice button[aria-pressed=false]:hover{background:#fffaf0}
+.size-control{display:flex;align-items:center;gap:7px;margin:0 0 1px 4px}
+.size-value{width:36px;text-align:right;color:#624f56;font-size:12px;font-variant-numeric:tabular-nums}
+.size-control .size-reset{display:flex;align-items:center;justify-content:center;width:28px;height:30px;color:#826a5f;border-radius:9px}
+.size-control .size-reset:hover{background:#f4e6d3}
+.pop .size-control input{appearance:none;min-width:0;width:0;flex:1;margin:0;padding:0;height:30px;border:0;box-shadow:none;cursor:pointer;touch-action:none;background:linear-gradient(to right,#528169 var(--fill),#e6dbcc var(--fill)) center / 100% 5px no-repeat}
+.pop .size-control input:focus-visible{outline:2px solid #53826a;outline-offset:2px}
+.size-control input::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border:2px solid #fffdf7;border-radius:50%;background:#528169;box-shadow:0 1px 4px #38231c55}
+.size-control input::-moz-range-thumb{width:13px;height:13px;border:2px solid #fffdf7;border-radius:50%;background:#528169;box-shadow:0 1px 4px #38231c55}
+.touch .size-control input,.touch .size-control .size-reset{height:40px}
+.touch .size-control .size-reset{width:36px}
+.touch .size-control input::-webkit-slider-thumb{width:21px;height:21px}
+.prefs:has(.desktop-choice) .switch{min-height:28px}
+.switch{width:100%;min-height:31px;border-bottom:1px solid #8f73541a;padding:0 4px}
+.switch::after{content:"";margin-left:auto;width:32px;height:19px;border-radius:20px;background:radial-gradient(circle at 10px center,white 7px,transparent 7.5px),#cfc4b7}
+.switch[aria-checked=true]::after{background:radial-gradient(circle at 22px center,white 7px,transparent 7.5px),#53826a}
+.island-actions{display:flex;gap:6px;margin-top:6px}
+.island-actions button{justify-content:center;flex:1;padding:7px 0;border-radius:10px;background:#f3eadc;color:#604d48;gap:5px}
+.prefs .tip{display:block;color:#897669;font-size:12px;margin:9px 2px 0}
+.prefs .field{gap:5px;margin:6px 2px}
+.prefs .field>span{width:36px;font-size:13px}
+.prefs .chips{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.prefs .chips button{padding:6px 0;font-size:13px;border-radius:9px}
+.prefs .hours select{font-size:13px;padding:5px 3px}
+.touch .panel-head button,.touch .prefs .chips button,.touch .pop:is(.board,.settings) nav button{min-height:34px}
+.touch .switch{min-height:40px}
+/* 主线标签：常驻在心愿板上方，看一眼就知道在造什么、到哪了 */
+.goal{position:absolute;width:max-content;transform:translate(-50%,-100%);display:flex;align-items:center;gap:8px;max-width:270px;padding:7px 14px 10px 11px;border-radius:12px;background:#fffaf0f2;box-shadow:0 3px 14px #3a304030;text-align:left;overflow:hidden}
+.goal::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#fffaf0f2}
+.goal[hidden]{display:none}
+.goal>.ic{color:#e5554b}
+.goal span{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.goal b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal small{display:flex;white-space:pre;font-size:12px;color:#6a6070;overflow:hidden}
+.goal small i,.goal small em{font-style:normal}
+.goal small em{overflow:hidden;text-overflow:ellipsis}
+.goal>i{position:absolute;left:0;bottom:0;height:4px;background:#e5554b;border-radius:0 2px 2px 0;transition:width .4s}
+.goal.idle{opacity:.8}.goal.idle>.ic{color:#9a90a0}
+.goal.dot::before,.pop nav button.dot::after{content:"";position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#e5554b;box-shadow:0 0 0 2px #fffaf0}
+.goal:hover{background:#fff}
+#hud .goal.under{opacity:.3;pointer-events:none}
+#hud:has(.pop.deer) .goal.under{opacity:0}
+@media (max-width:600px),(max-height:440px){
+  .goal{max-width:116px;padding:5px 8px 8px}
+  .goal>.ic,.goal small i{display:none}
+  .goal b{font-size:12px}.goal small{font-size:11px}
+}
+/* 正在造的东西上方的小进度圈 */
+.ring{position:absolute;transform:translate(-50%,-100%);width:22px;height:22px;border-radius:50%;background:conic-gradient(#e5554b var(--k),#3a304022 0);box-shadow:0 2px 8px #3a304030;cursor:pointer;pointer-events:none}
+.ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#fffaf0}
+.ring[hidden]{display:none}
+/* 跟他说话：只带前一句，长回复在泡里滚动 */
+.talk{position:relative;max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin:0 -4px;padding:0 4px}
+.talk .old{font-size:12px;color:#9a90a0;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.talk .me{margin:2px 0 0}
+.talk>*{flex:none}
+/* 心愿板 */
+.pop nav button.dot::after{top:6px;right:5px}
+.goalbig{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
+.goalbig b{font-size:15px;min-width:0}
+.goalbig .acts{margin:0 0 0 auto}
+.goalbig .acts button{padding:4px 8px}
+.touch .goalbig button{min-height:34px}
+.goalbig button[data-sure]{color:#a4352e;background:#fff2ea}
+.list .detail{margin-top:-3px}
+.steps{display:flex;flex-direction:column;gap:2px}
+.st{position:relative;display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:9px;color:#8a7f88;font-size:13px;overflow:hidden}
+.st .n{display:flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px #3a304030;font-size:10px;font-style:normal;flex:none}
+.st.done{color:#6a6070}.st.done .ic{color:#5a9e50}
+.st.cur{background:#fff;color:#3a3040;font-weight:600;box-shadow:inset 0 0 0 1px #3a30401a}.st.cur .n{background:#e5554b;color:#fff;box-shadow:none}
+.st small{flex:none;margin-left:auto;font-weight:400;color:#6a6070}
+.st .bar{position:absolute;left:0;bottom:0;height:3px;background:#e5554b}
+.pop h4{margin:8px 0 2px;font-size:12px;color:#8a7f88;font-weight:500}
+.queued{display:flex;align-items:center;gap:4px;padding:2px 0 2px 8px;font-size:13px;color:#6a6070;border-left:2px solid #e9d8c4}.queued span{flex:1}
+.queued button{flex:none;display:flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;color:#8a7f88}.queued button:hover{background:#3a304010;color:#3a3040}.queued .ic{width:14px;height:14px}
+.hours{display:flex;align-items:center;gap:4px}.hours select{font:inherit;font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid #3a304026;background:#fff;color:#3a3040}.hours small{margin-right:6px}
+.pixel #island{image-rendering:pixelated}
+#wall{position:absolute;inset:0;display:none}
+body.desk #wall{display:block}
+.light #wall{background:radial-gradient(ellipse at 30% 20%,#ffffff 0,#cfe3f7 35%,#7aa6d8 100%)}
+.dark #wall{background:radial-gradient(ellipse at 70% 10%,#3b4a6b 0,#1f2538 50%,#11131c 100%)}
+.desk .win{position:absolute;left:120px;top:90px;width:980px;height:640px;border-radius:10px;background:#fbfbfd;box-shadow:0 20px 60px #0004}
+.dark .win{background:#262a36}
+.win::before{content:"";position:absolute;left:0;right:0;top:0;height:38px;border-bottom:1px solid #0001;background:#f1f2f5;border-radius:10px 10px 0 0}
+.dark .win::before{background:#2f3442;border-color:#0003}
+.win i{position:absolute;left:40px;height:12px;border-radius:6px;background:#dde1e8}
+.dark .win i{background:#3a4050}
+.task{position:absolute;left:0;right:0;bottom:0;height:48px;background:#f3f3f3e6;display:none}
+.dark .task{background:#1b1d26e6}
+body.desk .task{display:block}
+</style></head>
+<body><div id="wall"></div><div class="win" style="display:none"></div><div class="task"></div><canvas id="island"></canvas><div id="hud"></div>
+<script type="module" src="/src/main.ts"></script></body></html>
